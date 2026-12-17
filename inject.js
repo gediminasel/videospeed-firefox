@@ -143,8 +143,18 @@ chrome.storage.sync.get(tc.settings, function (storage) {
     }); // default V
   }
 
-  initializeWhenReady(document);
+  Promise.all([loadCss("shadow.css"), loadCss("inject.css")]).then(
+    ([shadowCss, injectCss]) => {
+      tc.shadowCss = shadowCss;
+      tc.injectCss = injectCss;
+      initializeWhenReady(document);
+    }
+  );
 });
+
+function loadCss(file) {
+  return fetch(chrome.runtime.getURL(file)).then((response) => response.text());
+}
 
 function getKeyBindings(action, what = "value") {
   try {
@@ -297,9 +307,7 @@ function defineVideoController() {
 
     var shadow = wrapper.attachShadow({ mode: "open" });
     var shadowTemplate = `
-        <style>
-          @import "${chrome.runtime.getURL("shadow.css")}";
-        </style>
+        <style></style>
 
         <div id="controller" style="top:${top}; left:${left}; opacity:${
       tc.settings.controllerOpacity
@@ -315,6 +323,7 @@ function defineVideoController() {
         </div>
       `;
     shadow.innerHTML = shadowTemplate;
+    shadow.querySelector("style").textContent = tc.shadowCss;
     shadow.querySelector(".draggable").addEventListener(
       "mousedown",
       (e) => {
@@ -564,11 +573,9 @@ function initializeNow(document) {
   if (document === window.document) {
     defineVideoController();
   } else {
-    var link = document.createElement("link");
-    link.href = chrome.runtime.getURL("inject.css");
-    link.type = "text/css";
-    link.rel = "stylesheet";
-    document.head.appendChild(link);
+    var style = document.createElement("style");
+    style.textContent = tc.injectCss;
+    document.head.appendChild(style);
   }
   var docs = Array(document);
   try {
